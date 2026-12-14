@@ -24,7 +24,7 @@ main{padding:26px 0 55px}.hero{background:var(--dark);color:white;border-radius:
 .driver-main{max-width:680px}.delivery-panel{margin-top:15px}.map-link{display:inline-block;text-decoration:none}.camera{display:block;width:min(100%,460px);margin:14px 0;background:#153d35;border-radius:12px;aspect-ratio:4/3;object-fit:cover}.manual-code{margin-top:14px}.delivery-qr{text-align:center;background:var(--paper);border-radius:12px;padding:14px;margin-top:14px}.delivery-qr canvas{display:block;margin:12px auto;width:min(240px,100%);height:auto;image-rendering:pixelated}.delivery-qr code{font-size:.85rem;overflow-wrap:anywhere}.delivery-panel .split h2{margin:0}
 </style>
 </head>
-<body><aside style="max-width:1050px;margin:14px auto;padding:12px 18px;border:1px solid #89a397;border-radius:12px;background:#f6fbf8"><strong>Interactive demo</strong><p>Try the screens with sample details. Changes stay in this browser. Please use sample names, phone numbers, and addresses.</p><nav aria-label="Preview pages" style="margin:12px 0;display:flex;gap:16px;flex-wrap:wrap"><a href="./">Customer</a><a href="./shop.html">Shop</a><a href="./driver.html">Driver</a></nav><p>Sample order <strong>PR-DEMO00000001</strong>. Customer tracking code <strong style="overflow-wrap:anywhere">PR-000000000000000000000001</strong>.</p></aside>
+<body>
 <header><div class="bar"><div class="brand"><span class="mark" aria-hidden="true">P</span> Pressed</div><nav aria-label="Main navigation"><button data-view="book" aria-current="page">Book pickup</button><button data-view="orders">Track order</button><button data-view="contact">Contact</button></nav></div></header>
 <main>
 <div id="notice" class="alert" role="status" hidden></div>
@@ -46,9 +46,9 @@ main{padding:26px 0 55px}.hero{background:var(--dark);color:white;border-radius:
 <div class="card"><form id="tracking" class="tracking-form"><label>Tracking code<input id="tracking-code" autocomplete="off" spellcheck="false" autocapitalize="characters" required maxlength="27" placeholder="PR-…"></label><button class="primary">Track order</button></form>
 <div id="order-list" class="tracking-result" aria-live="polite"></div></div>
 </section>
-<section id="contact" hidden><div class="subhead"><h1>Contact the shop</h1></div><div class="card contact-list"><p>Contact details are omitted from this preview.</p>
-
-
+<section id="contact" hidden><div class="subhead"><h1>Contact the shop</h1></div><div class="card contact-list">
+<div class="contact-person"><strong>Sijo Pankodan</strong><br><a href="tel:+919447721763">+91 94477 21763</a></div>
+<div class="contact-person"><strong>Aliyas Joseph</strong><br><a href="tel:+919846053399">+91 98460 53399</a></div>
 </div></section>
 </main><script>//---------------------------------------------------------------------
 //
@@ -2347,78 +2347,6 @@ var qrcode = function() {
 }(function () {
     return qrcode;
 }));
-</script><script>const previewRequest = async (path, options = {}) => {
-  const key = "pressed-pages-demo-v1";
-  const day = new Date().toISOString().slice(0,10);
-  const sample = {id:"PR-DEMO00000001",code:"PR-000000000000000000000001",deliveryCode:"0123456789ABCDEF0123456789ABCDEF",status:"Out for delivery",pickup:day,eta:day,window:"11:00 AM–1:00 PM",customer:"Sample Customer",phone:"9000000000",address:"Kochi, Kerala",items:[{label:"Shirt / top",count:2,price:12}],total:64};
-  const saved = JSON.parse(localStorage.getItem(key) || "null") ?? {
-    orders:[sample], settings:{days:1,fee:40,prices:{shirt:12,trousers:15,dress:22,saree:45,linen:35}},pin:"12345678"
-  };
-  const persist = () => localStorage.setItem(key,JSON.stringify(saved));
-  const reply = (body,status=200) => Response.json(body,{status});
-  const error = (message,status=400) => reply({error:message},status);
-  const data = JSON.parse(options.body || "{}");
-  const route = path.split("?")[0];
-  const orderForId = () => saved.orders.find(item=>item.id===String(data.id || "").trim().toUpperCase());
-  if (route==="/api/settings") return reply({settings:saved.settings});
-  if (route==="/api/book") {
-    const previous=saved.orders.find(item=>item.code===data.code);
-    if(previous) return reply({order:previous});
-    const labels={shirt:"Shirt / top",trousers:"Trousers / jeans",dress:"Dress / kurta",saree:"Saree",linen:"Bedsheet / large linen"};
-    const items=Object.entries(data.counts).filter(([,count])=>count>0).map(([item,count])=>({label:labels[item],count,price:saved.settings.prices[item]}));
-    const order={...data,id:"PR-"+data.code.slice(-12),deliveryCode:crypto.randomUUID().replaceAll("-","").toUpperCase(),items,status:"Booked"};
-    saved.orders.unshift(order);
-    persist();
-    return reply({order});
-  }
-  if (route==="/api/track" || route==="/api/cancel") {
-    const order=saved.orders.find(item=>item.code===data.code);
-    if(!order) return error("Demo order not found.",404);
-    if(route.endsWith("cancel")) {
-      if(order.status!=="Booked") return error("This order can no longer be cancelled.");
-      order.status="Cancelled";
-      persist();
-    }
-    return reply({order});
-  }
-  if (route==="/api/shop/logout") {
-    sessionStorage.removeItem("pressed-demo-shop");
-    location.reload();
-    return reply({});
-  }
-  if (route.startsWith("/api/staff/")) {
-    if (!sessionStorage.getItem("pressed-demo-shop")) return error("Shop preview sign-in required.",401);
-    if(route.endsWith("dashboard")) return reply({orders:saved.orders,settings:saved.settings,driverReady:true});
-    if(route.endsWith("settings")) saved.settings=data;
-    if(route.endsWith("driver-pin")) {saved.pin=data.pin;sessionStorage.removeItem("pressed-demo-driver");}
-    if(route.endsWith("status")) {
-      const order=orderForId();
-      if(!order || order.status!==data.expected) return error("Order status changed. Refresh and try again.",409);
-      order.status=data.status;
-    }
-    persist();
-    return reply({});
-  }
-  if (route==="/api/driver/login") {
-    if(data.pin!==saved.pin) return error("Use the demo PIN, or the one set in the shop preview.",401);
-    sessionStorage.setItem("pressed-demo-driver","yes");
-    return reply({});
-  }
-  if (route==="/api/driver/logout") { sessionStorage.removeItem("pressed-demo-driver"); return reply({}); }
-  if (route.startsWith("/api/driver/")) {
-    if(!sessionStorage.getItem("pressed-demo-driver")) return error("Sign in to the driver preview.",401);
-    if(route.endsWith("session")) return reply({});
-    const order=orderForId();
-    if(!order || !["Out for delivery","Delivered"].includes(order.status)) return error("No delivery found for this order number.",404);
-    if(route.endsWith("complete")) {
-      if(order.deliveryCode!==data.code) return error("This QR does not match the selected order.",409);
-      order.status="Delivered";
-      persist();
-    }
-    return reply({id:order.id,status:order.status,address:order.address});
-  }
-  return error("Preview action unavailable.",404);
-};
 </script><script>"use strict";
 
 const garments = [
@@ -2563,7 +2491,7 @@ function formError(message, target) {
 
 
 async function api(path, data) {
-  const response=await previewRequest("/api/"+path,data===undefined ? {} : {
+  const response=await fetch("https://pressed-pickup-jz6zao.grownhorn8.chatgpt.site/api/"+path,data===undefined ? {} : {
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)
   });
   const result=await response.json();
@@ -2607,7 +2535,7 @@ async function makeBooking(event) {
     changeView("orders");
     ++trackingRequest;
     displayOrder(order,$("tracking-code").value);
-    announce("Pickup booked. Save your tracking code so you can check this order in this browser.");
+    announce("Pickup booked. Save your tracking code so you can check this order from any device.");
   } catch(error) {
     formError(error.message);
     if (error.status===409) await loadSettings().catch(()=>{});
